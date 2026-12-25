@@ -447,7 +447,7 @@ function el(tag, cls, text) {
 const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" });
 
 // One roll on the end screen: rngdle's finished card, rank row and EP pill,
-// then its badges: emoji in a box coloured by the badge's rarity, title, EP.
+// then its badges: emoji, title and EP, coloured by the badge's rarity.
 function rollColumn(r) {
   const col = el("div", `end-roll tier-${r.tier} enter`);
   const card = el("div", "card");
@@ -456,10 +456,10 @@ function rollColumn(r) {
   rank.append(el("span", "pill", r.tier), el("span", "dot", "•"), el("span", `pct ${percentileClass(r.percentile)}`, formatPercentile(r.percentile)));
   const badges = el("div", "badges");
   for (const b of r.badges) {
-    const row = el("div", "badge");
+    const row = el("div", `badge tier-${badgeTierFor(b.ep)}`);
     // Some badges' icons are several emoji (rngdle's ➖➖➖ for a run): smaller.
     const multi = [...graphemes.segment(b.emoji)].length > 1 ? " multi" : "";
-    const icon = el("span", `badge-icon tier-${badgeTierFor(b.ep)}${multi}`, b.emoji);
+    const icon = el("span", `badge-icon${multi}`, b.emoji);
     row.append(icon, el("span", "badge-label", b.label), el("span", "badge-ep", `+${fmt(b.ep)} EP`));
     badges.append(row);
   }
