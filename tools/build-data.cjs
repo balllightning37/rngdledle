@@ -11,7 +11,7 @@
 //                              badge: bit n of row i is set when number n scores
 //                              badge i. Rows are ceil(1000001 / 8) bytes. Badge
 //                              order is the order of data/badges.json.
-//   data/badges.json           { badges: [[label, ep], ...], percentiles:
+//   data/badges.json           { badges: [[label, ep, emoji], ...], percentiles:
 //                              [[score, percentile], ...] (rngdle's
 //                              SCORE_PERCENTILES, sorted by score) }.
 //
@@ -40,7 +40,7 @@ const defs = BADGES.BADGE_DEFINITIONS;
 const index = new Map(defs.map((b, i) => [b.id, i]));
 const badges = defs.map(b => {
   const info = ENGINE.getBadgeInfo(b.id);
-  return [info.label, info.score];
+  return [info.label, info.score, info.emoji || "\u2728"];
 });
 
 const epGz = fs.readFileSync(path.join(SITE, "ep-table.bin.gz"));

@@ -97,7 +97,7 @@ async function badgesFor(numbers) {
     if (done) break;
     while (k < want.length && want[k][0] < offset + value.length) {
       const [pos, i, n] = want[k++];
-      if (value[pos - offset] & (1 << (n & 7))) found.get(n).push({ label: badges[i][0], ep: badges[i][1] });
+      if (value[pos - offset] & (1 << (n & 7))) found.get(n).push({ label: badges[i][0], ep: badges[i][1], emoji: badges[i][2] });
     }
     offset += value.length;
   }
@@ -124,6 +124,11 @@ const tierFor = p => p < 1 ? "trash" : p < 50 ? "common" : p < 75 ? "uncommon"
 const formatPercentile = p => p >= 50 ? `Top ${Math.round(100 - p) || "<1"}%` : `Bottom ${Math.round(p) || "<1"}%`;
 const percentileClass = p => p >= 95 ? "pct-yellow" : p >= 80 ? "pct-green"
   : p >= 50 ? "pct-emerald" : p >= 20 ? "pct-orange" : "pct-red";
+
+// rngdle's getBadgeRarityTier (BADGE_RARITY_THRESHOLDS): a badge's rarity
+// from its EP.
+const badgeTierFor = ep => ep < 1e3 ? "common" : ep < 1e4 ? "uncommon" : ep < 1e5 ? "rare"
+  : ep < 1e6 ? "epic" : ep < 1e7 ? "anomaly" : "mythic";
 
 // The game's result, by how many rolls it lasted (the miss included).
 const resultFor = rolls => rolls <= 2 ? "trash" : rolls <= 5 ? "common" : rolls <= 8 ? "uncommon"
@@ -439,8 +444,10 @@ function el(tag, cls, text) {
   return e;
 }
 
+const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" });
+
 // One roll on the end screen: rngdle's finished card, rank row and EP pill,
-// then its badges as title + EP.
+// then its badges: emoji in a box coloured by the badge's rarity, title, EP.
 function rollColumn(r) {
   const col = el("div", `end-roll tier-${r.tier} enter`);
   const card = el("div", "card");
@@ -450,7 +457,10 @@ function rollColumn(r) {
   const badges = el("div", "badges");
   for (const b of r.badges) {
     const row = el("div", "badge");
-    row.append(el("span", "", b.label), el("span", "badge-ep", `+${fmt(b.ep)} EP`));
+    // Some badges' icons are several emoji (rngdle's ➖➖➖ for a run): smaller.
+    const multi = [...graphemes.segment(b.emoji)].length > 1 ? " multi" : "";
+    const icon = el("span", `badge-icon tier-${badgeTierFor(b.ep)}${multi}`, b.emoji);
+    row.append(icon, el("span", "badge-label", b.label), el("span", "badge-ep", `+${fmt(b.ep)} EP`));
     badges.append(row);
   }
   if (!r.badges.length) badges.append(el("div", "no-badges", "No badges"));
