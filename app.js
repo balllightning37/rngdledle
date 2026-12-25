@@ -148,28 +148,45 @@ function nextRoll() {
 const setClass = (node, cls) => { if (node.className !== cls) node.className = cls; };
 const setText = (node, txt) => { if (node.textContent !== txt) node.textContent = txt; };
 
-// Every card comes with its own Generate button underneath; onGenerate runs
-// when it is pressed.
-function createCard(pos, onGenerate) {
+const TAGLINE = "One chance per day. Skill decides it all. How far will you go?";
+
+// A card comes with its own Generate button underneath (onGenerate runs when
+// it is pressed), and the very first one with the tagline above that. With
+// no onGenerate the card has no button: a restored roll that already landed.
+function createCard(pos, onGenerate, { tagline = false } = {}) {
   const slot = document.createElement("div");
   slot.className = `slot at-${pos} entering`;
   slot.innerHTML =
     '<div class="card"><div class="sheen"></div><div class="shimmer"></div><div class="digits"></div></div>' +
-    '<button class="btn generate" type="button">Generate</button>';
+    (onGenerate ? '<div class="under"><button class="btn generate" type="button">Generate</button></div>' : "");
   $("stage").appendChild(slot);
-  const button = slot.querySelector(".generate");
+  const under = slot.querySelector(".under"), button = slot.querySelector(".generate");
   const view = { slot, card: slot.firstElementChild, row: slot.querySelector(".digits"), button, spans: [], number: null, idle: true };
-  button.addEventListener("click", () => {
+  if (tagline) under.prepend(el("p", "tagline", TAGLINE));
+  button?.addEventListener("click", () => {
     if (button.classList.contains("used")) return;
     button.classList.add("used");
+    under.classList.add("used");
     button.disabled = true;
-    setTimeout(() => button.remove(), 300);
+    setTimeout(() => under.remove(), 300);
     onGenerate(view);
   }, { once: true });
   // Waiting for the player to press Roll: rngdle's "??????", no glow.
   paintCard(view, Array.from({ length: 6 }, () => ({ char: "?", blank: false, revealed: false, settled: false })), false);
   void slot.offsetHeight;                 // flush so the fade-in transition runs
   slot.classList.remove("entering");
+  return view;
+}
+
+// A card whose roll has already landed, shown as it finished (no animation).
+function landedCard(pos, number) {
+  const view = createCard(pos, null);
+  view.number = number;
+  view.idle = false;
+  const target = String(number), slots = slotsFor(target), pad = slots - target.length;
+  paintCard(view, Array.from({ length: slots }, (_, i) => ({
+    char: i < pad ? "" : target[i - pad], blank: i < pad, revealed: true, settled: false,
+  })), false);
   return view;
 }
 
@@ -244,11 +261,39 @@ function animateRoll(view, number) {
   });
 }
 
+/* ---- saved progress ------------------------------------------------------
+   One run per UTC day. The run is saved at every step, in this browser, under
+   its UTC date: each number the moment it is rolled (before it is revealed),
+   each right guess, and the miss. So reloading, or going to the About page
+   and back, resumes the run where it was rather than rolling anew, and a day
+   already played opens on its end screen. Lifetime EP is the sum of every
+   finished run, banked once, at the miss.
+
+   localStorage "rngdledle": { lifetime, days: { "2026-12-24": { rolls: [...],
+   correct, done, total } } }. ?debug keeps its own store and never limits. */
+const STORE_KEY = DEBUG ? "rngdledle-debug" : "rngdledle";
+const utcDay = (d = new Date()) => d.toISOString().slice(0, 10);
+
+function loadStore() {
+  let st = null;
+  try { st = JSON.parse(localStorage.getItem(STORE_KEY)); } catch { /* unreadable: start over */ }
+  if (!st || typeof st !== "object") st = {};
+  st.days = st.days && typeof st.days === "object" ? st.days : {};
+  st.lifetime = Number(st.lifetime) || 0;
+  return st;
+}
+let store = loadStore();
+const saveStore = () => {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch { /* private mode: not kept */ }
+};
+
+let today = utcDay();
+let run = DEBUG ? null : store.days[today] || null;    // this day's run, once it starts
+
 /* ---- game ----------------------------------------------------------------
    Every roll waits for the player to press the Generate button under its
    card. Lower / Higher sit at the bottom and only work when a guess is due. */
 let left = null, right = null, guessing = false, over = false;
-const rolls = [];                  // every number rolled, in order, the miss included
 
 function setGuessing(on) {
   guessing = on && !over;
@@ -261,8 +306,16 @@ function logRoll(side, n) {
 
 // The first roll lands in the centre, then moves left to make room.
 async function rollFirst(view) {
+  // Re-check: another tab may have played today, or the day may have turned.
+  today = utcDay();
+  if (!DEBUG) {
+    store = loadStore();
+    if (store.days[today]) { location.reload(); return; }
+  }
   const n = nextRoll();
-  rolls.push(n);
+  run = { rolls: [n], correct: 0, done: false };
+  store.days[today] = run;
+  saveStore();
   logRoll("first", n);
   await animateRoll(view, n);
   await sleep(BEAT_MS);
@@ -273,7 +326,8 @@ async function rollFirst(view) {
 
 async function rollRight(view) {
   const n = nextRoll();
-  rolls.push(n);
+  run.rolls.push(n);
+  saveStore();
   logRoll("right", n);
   await animateRoll(view, n);
   await tableReady;
@@ -288,11 +342,28 @@ async function guess(dir) {
   if (DEBUG) console.log(`guess ${dir}: ${b.toLocaleString()} vs ${a.toLocaleString()} -> ${correct ? "correct" : "wrong"}`);
   if (!correct) return endGame();
 
+  run.correct++;
+  saveStore();
   removeCard(left);
   moveCard(right, "left");
   left = right;
   await sleep(MOVE_MS);
   right = createCard("right", rollRight);
+}
+
+// Pick up today's run where it was left.
+function restore() {
+  if (!run) { left = createCard("center", rollFirst, { tagline: true }); return; }
+  if (run.done) { reopenEnd(); return; }
+  const n = run.rolls.length;
+  if (n === run.correct + 1) {                         // waiting on the next roll
+    left = landedCard("left", run.rolls[n - 1]);
+    right = createCard("right", rollRight);
+  } else {                                             // waiting on a guess
+    left = landedCard("left", run.rolls[n - 2]);
+    right = landedCard("right", run.rolls[n - 1]);
+    tableReady.then(() => setGuessing(true));
+  }
 }
 
 /* ---- the miss and the end screen ----------------------------------------- */
@@ -301,10 +372,26 @@ const MISS_MS = 1300;              // the X draws, pops, and holds this long
 async function endGame() {
   over = true;
   setGuessing(false);
-  const results = buildResults();  // reads the badge table while the X plays
+  // Bank the run straight away, before any animation, so it counts exactly
+  // once even if the page is closed mid-X.
+  const total = run.rolls.reduce((sum, n) => sum + ep[n], 0);
+  const before = store.lifetime;
+  run.done = true;
+  run.total = total;
+  store.lifetime = before + total;
+  saveStore();
+  const results = buildResults(run.rolls);   // reads the badge table while the X plays
   results.catch(err => console.error(err));
   await playMiss();
-  showEnd(await results);
+  showEnd(await results, { lifetimeBefore: before });
+}
+
+// A day already played: straight to its end screen, as it finished.
+async function reopenEnd() {
+  over = true;
+  $("stage").hidden = $("controls").hidden = true;
+  await tableReady;
+  showEnd(await buildResults(run.rolls), { instant: true });
 }
 
 // The X runs corner to corner across the whole window, inside a margin. The
@@ -332,7 +419,8 @@ async function playMiss() {
 }
 
 // Everything the end screen shows, per roll and in total.
-async function buildResults() {
+async function buildResults(rolls) {
+  await tableReady;
   const [{ percentiles }, found] = await Promise.all([badgeData, badgesFor(rolls)]);
   const list = rolls.map(n => {
     const score = ep[n];
@@ -380,43 +468,68 @@ const REVEAL_MS = 550 * END_SLOW, CMP_MS = 250 * END_SLOW, END_FADE_MS = 400 * E
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // The camera over the row of rolls: a critically damped spring easing the
-// scroll position toward a target, so the pan never starts or stops with a
-// jerk even though the target moves in steps. It lets go as soon as the
-// player scrolls the row themselves.
+// scroll position toward a goal, so the pan never starts or stops with a jerk.
+// During the reveal the goal is a steady ramp (see planPan), so the row pans
+// at one constant speed past rolls and comparators alike. It lets go as soon
+// as the player scrolls the row themselves.
+const CAMERA_SMOOTH = 0.6;         // seconds the spring takes to (roughly) catch up
+const FOLLOW_PAD = 32;             // px kept clear to the right of the newest node
+
 function camera(strip) {
-  let pos = strip.scrollLeft, target = pos, vel = 0, last = performance.now(), active = true, raf = 0;
-  const SMOOTH = 0.9;              // seconds to (roughly) catch up
+  let pos = strip.scrollLeft, vel = 0, last = performance.now(), active = true, raf = 0;
+  let goal = () => pos;
   const release = () => { active = false; cancelAnimationFrame(raf); };
   for (const ev of ["wheel", "pointerdown", "touchstart"]) strip.addEventListener(ev, release, { passive: true, once: true });
-  const max = () => strip.scrollWidth - strip.clientWidth;
-  const clamp = x => Math.max(0, Math.min(max(), x));
+  const clamp = x => Math.max(0, Math.min(strip.scrollWidth - strip.clientWidth, x));
   const step = now => {
     if (!active) return;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    const omega = 2 / SMOOTH, x = omega * dt, decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+    const target = clamp(goal(now));
+    const omega = 2 / CAMERA_SMOOTH, x = omega * dt, decay = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
     const change = pos - target, temp = (vel + omega * change) * dt;
     vel = (vel - omega * temp) * decay;
     pos = target + (change + temp) * decay;
     strip.scrollLeft = pos;
     raf = requestAnimationFrame(step);
   };
-  const aim = x => {
-    if (!active) return;
-    target = clamp(x);
-    if (calm) { pos = target; vel = 0; strip.scrollLeft = pos; }
-  };
+  const jump = x => { if (active) { pos = clamp(x); vel = 0; strip.scrollLeft = pos; } };
   if (!calm) raf = requestAnimationFrame(step);
   return {
-    // Keep a node's right edge in view (the row only ever pans rightwards).
-    follow: node => aim(Math.max(target, node.offsetLeft + node.offsetWidth + 32 - strip.clientWidth)),
+    // Pan along x = c + v * (time since t0), v in px per ms.
+    ramp: (v, c, t0) => { goal = now => c + v * (now - t0); },
+    // Reduced motion: no pan, just keep the newest node in view.
+    follow: node => { if (calm) jump(Math.max(pos, node.offsetLeft + node.offsetWidth + FOLLOW_PAD - strip.clientWidth)); },
     // Bring a node into view if it is not already, centring it.
     show: node => {
       const l = node.offsetLeft, r = l + node.offsetWidth;
-      if (l < pos || r > pos + strip.clientWidth) aim(l + node.offsetWidth / 2 - strip.clientWidth / 2);
+      if (l >= strip.scrollLeft && r <= strip.scrollLeft + strip.clientWidth) return;
+      const x = l + node.offsetWidth / 2 - strip.clientWidth / 2;
+      if (calm) jump(x); else goal = () => x;
     },
     release,
   };
+}
+
+// One steady pan for the whole reveal. Node i appears at time t[i] and needs
+// the camera at least at want[i] by then. The speed is the average from the
+// first node that needs any pan to the last, and the ramp is shifted forward
+// just enough that it is never behind a node when it appears (plus the lag the
+// spring adds following a ramp, CAMERA_SMOOTH * v).
+function planPan(nodes, delays, strip) {
+  const points = [];
+  let t = 0;
+  nodes.forEach((node, i) => {
+    points.push([t, node.offsetLeft + node.offsetWidth + FOLLOW_PAD - strip.clientWidth]);
+    t += delays[i];
+  });
+  const need = points.filter(([, x]) => x > 0);
+  if (!need.length) return null;                       // the whole row fits: no pan
+  const [t1, x1] = need[0], [t2, x2] = points[points.length - 1];
+  const v = t2 > t1 ? (x2 - x1) / (t2 - t1) : 0;
+  if (v <= 0) return { v: 0, c: x2 };
+  const c = Math.max(...need.map(([ti, x]) => x - v * ti)) + v * CAMERA_SMOOTH * 1000;
+  return { v, c };
 }
 
 /* ---- share ----------------------------------------------------------------
@@ -440,13 +553,15 @@ const sharePercentile = p => {
   const v = p >= 50 ? 100 - p : p;
   return `${p >= 50 ? "Top" : "Bottom"} ${v < 0.05 ? "<0.1" : v.toFixed(1)}%`;
 };
+// The run's UTC day, "2026-12-24", as 12/24/2026.
+const shareDate = day => { const [y, m, d] = day.split("-"); return `${+m}/${+d}/${y}`; };
 const bestIndex = list => list.reduce((b, r, i) => (r.score > list[b].score ? i : b), 0);
 
 function shareText(res) {
   const list = res.rolls, best = list[bestIndex(list)];
   const chain = list.map((r, i) => (i ? `${shareRelation(list[i - 1].score, r.score)} ` : "") + r.number).join(" ");
   return [
-    `RNGdledle \u{1F3B2} ${res.date.toLocaleDateString("en-US")}`,
+    `RNGdledle \u{1F3B2} ${shareDate(res.day)}`,
     "",
     `${SQUARE[res.result]} ${res.result.toUpperCase()} \u2022 ${list.length} Rolls`,
     "",
@@ -484,14 +599,60 @@ $("share").addEventListener("click", async () => {
   shareTimer = setTimeout(() => { $("share-label").textContent = "Share"; }, 2000);
 });
 
-async function showEnd(res) {
-  res.date = new Date();
+/* ---- lifetime EP and the next roll -------------------------------------- */
+const LIFETIME_DELAY_MS = 1000, LIFETIME_MS = 1500, FLOAT_MS = 1500;
+const power2Out = p => 1 - Math.pow(1 - p, 3);
+
+// rngdle's lifetime row: counts up from the old total by the run's EP over
+// 1.5s with power2.out, while +N floats up off it.
+function showLifetime(before, after, animate) {
+  const num = $("lifetime-num");
+  num.textContent = fmt(animate ? before : after);
+  if (!animate || after === before) return;
+  setTimeout(() => {
+    const gain = el("span", "gain", `+${fmt(after - before)}`);
+    $("lifetime").append(gain);
+    setTimeout(() => gain.remove(), FLOAT_MS);
+    const t0 = performance.now();
+    const frame = now => {
+      const p = Math.min(1, (now - t0) / LIFETIME_MS);
+      num.textContent = fmt(Math.round(before + (after - before) * power2Out(p)));
+      if (p < 1) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }, LIFETIME_DELAY_MS);
+}
+
+// Time left until the next UTC midnight, when a new run unlocks.
+function startCountdown() {
+  const box = $("countdown");
+  const tick = () => {
+    const now = new Date();
+    const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+    const total = Math.max(0, Math.floor((next - now) / 1000));
+    if (total === 0 || utcDay(now) !== today) {
+      box.replaceChildren(Object.assign(el("a", "", "Ready!"), { href: "./" }));
+      clearInterval(timer);
+      return;
+    }
+    const h = Math.floor(total / 3600), m = Math.floor(total % 3600 / 60), sec = total % 60;
+    box.textContent = `${h}h ${String(m).padStart(2, "0")}m ${String(sec).padStart(2, "0")}s`;
+  };
+  const timer = setInterval(tick, 1000);
+  tick();
+}
+
+// opts.instant: a day already played, shown finished with no animation.
+// opts.lifetimeBefore: the lifetime total before this run, to count up from.
+async function showEnd(res, { instant = false, lifetimeBefore = store.lifetime } = {}) {
+  res.day = today;
   shareResults = res;
   $("end-rolls").textContent = fmt(res.rolls.length);
   $("end-ep").textContent = fmt(res.total);
   const result = $("end-result");
   result.textContent = res.result;
   result.parentElement.className = `stat tier-${res.result}`;
+  startCountdown();
 
   // Lay the whole row out first, every roll and comparator invisible but
   // taking its final space, so nothing shifts as they appear and the first
@@ -507,29 +668,45 @@ async function showEnd(res) {
   });
   list.replaceChildren(...nodes);
   const bestCol = list.querySelectorAll(".end-roll")[bestIndex(res.rolls)];
+  const tag = el("div", "best enter", "\u2605 Best roll");
+  const end = $("end");
+
+  if (instant) {
+    end.classList.add("instant");
+    end.hidden = false;
+    for (const node of nodes) node.classList.add("in");
+    bestCol.append(tag);
+    tag.classList.add("in");
+    end.classList.add("show");
+    showLifetime(store.lifetime, store.lifetime, false);
+    return;
+  }
 
   // The game fades away under the X, then the X and the end screen cross over.
   for (const id of ["stage", "controls"]) $(id).classList.add("fade-out");
-  const end = $("end");
   end.hidden = false;
   void end.offsetHeight;
   end.classList.add("show");
   $("miss").classList.remove("show");
   strip.scrollLeft = 0;
+  showLifetime(lifetimeBefore, store.lifetime, true);
   const cam = camera(strip);
   await sleep(END_FADE_MS);
   for (const id of ["stage", "controls", "miss"]) $(id).hidden = true;
 
-  // The rolls come in one at a time, left to right, with >= / <= between.
-  for (const node of nodes) {
+  // The rolls come in one at a time, left to right, with >= / <= between,
+  // while the camera pans along at one steady speed.
+  const delays = nodes.map(node => (node.classList.contains("cmp") ? CMP_MS : REVEAL_MS));
+  const pan = planPan(nodes, delays, strip);
+  if (pan) cam.ramp(pan.v, pan.c, performance.now());
+  for (const [i, node] of nodes.entries()) {
     node.classList.add("in");
     cam.follow(node);
-    await sleep(node.classList.contains("cmp") ? CMP_MS : REVEAL_MS);
+    await sleep(delays[i]);
   }
 
   // Last, the best roll gets its crown, and the camera goes back to it if the
   // row has scrolled past.
-  const tag = el("div", "best enter", "\u2605 Best roll");
   bestCol.append(tag);
   cam.show(bestCol);
   void tag.offsetHeight;
@@ -538,4 +715,4 @@ async function showEnd(res) {
 
 $("lower").addEventListener("click", () => guess("lower"));
 $("higher").addEventListener("click", () => guess("higher"));
-left = createCard("center", rollFirst);
+restore();

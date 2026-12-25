@@ -10,7 +10,12 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body class="game">
+  <header id="bar">
+    <a class="brand" href="./">RNGdledle</a>
+    <nav><a href="about.html">About</a></nav>
+  </header>
+
   <main id="stage" aria-live="polite"></main>
 
   <div id="controls">
@@ -29,10 +34,18 @@
       <div class="stat"><span class="stat-label">Result</span><span class="pill big" id="end-result"></span></div>
     </div>
     <div class="end-share">
+      <div class="meta">
+        <span class="stat-label">Lifetime EP</span>
+        <span class="meta-value" id="lifetime"><span id="lifetime-num"></span></span>
+      </div>
       <button class="btn share" id="share" type="button">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
         <span id="share-label">Share</span>
       </button>
+      <div class="meta">
+        <span class="stat-label">Next roll in</span>
+        <span class="meta-value" id="countdown"></span>
+      </div>
     </div>
     <div class="strip" id="end-strip"><div class="strip-inner" id="end-rolls-list"></div></div>
   </section>

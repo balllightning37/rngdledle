@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>About · RNGdledle</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="How RNGdledle works: higher or lower, with RNGdle rolls.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="page">
+  <header id="bar">
+    <a class="brand" href="./">RNGdledle</a>
+    <nav><a href="about.html" aria-current="page">About</a></nav>
+  </header>
+
+  <main class="about">
+    <h1>What is RNGdledle?</h1>
+    <p>RNGdledle is a daily higher-or-lower game built on <a href="https://www.rngdle.com/">RNGdle</a> rolls. Every roll is a number from 0 to 1,000,000, scored for its patterns and properties with RNGdle's badges and EP ("entropy points"). You get one run a day: guess whether each new roll is worth more or less EP than the last, and see how far you can go.</p>
+
+    <h3>How It Works</h3>
+    <ol>
+      <li><b>Generate:</b> roll your first number, then a second one beside it.</li>
+      <li><b>Guess:</b> is the new roll worth Higher or Lower EP than the one before it? A tie counts as correct.</li>
+      <li><b>Keep going:</b> guess right and the new roll slides over for you to roll again. One wrong guess ends your run.</li>
+      <li><b>Share:</b> see every roll's EP, rarity and badges, then share your result with friends.</li>
+    </ol>
+
+    <h2>Your Result</h2>
+    <p>Your run's rarity is set by how many rolls it lasted, counting the roll you missed on.</p>
+    <ul class="tiers">
+      <li><span class="pill tier-trash">Trash</span><span>2 rolls</span></li>
+      <li><span class="pill tier-common">Common</span><span>3-5 rolls</span></li>
+      <li><span class="pill tier-uncommon">Uncommon</span><span>6-8 rolls</span></li>
+      <li><span class="pill tier-rare">Rare</span><span>9-10 rolls</span></li>
+      <li><span class="pill tier-epic">Epic</span><span>11-12 rolls</span></li>
+      <li><span class="pill tier-anomaly">Anomaly</span><span>13-15 rolls</span></li>
+      <li><span class="pill tier-mythic">Mythic</span><span>16+ rolls</span></li>
+    </ul>
+
+    <h2>Rarity</h2>
+    <h3>Number Rarity</h3>
+    <p>Each roll's rarity, as on RNGdle, compares its total EP with every possible roll.</p>
+    <ul class="tiers">
+      <li><span class="pill tier-trash">Trash</span><span>Bottom 1%</span></li>
+      <li><span class="pill tier-common">Common</span><span>Bottom 50%</span></li>
+      <li><span class="pill tier-uncommon">Uncommon</span><span>Top 50-25%</span></li>
+      <li><span class="pill tier-rare">Rare</span><span>Top 25-10%</span></li>
+      <li><span class="pill tier-epic">Epic</span><span>Top 10-5%</span></li>
+      <li><span class="pill tier-anomaly">Anomaly</span><span>Top 5-1%</span></li>
+      <li><span class="pill tier-mythic">Mythic</span><span>Top 1%</span></li>
+    </ul>
+
+    <h2>Badges &amp; EP</h2>
+    <p>Numbers are scored exactly as on RNGdle. Each badge a number earns, from palindromes and primes to repeating digits, meme numbers and mathematical sequences, is worth EP, and rarer badges are worth more. Within a family of related badges only the best one counts. A number's EP is the sum of its badges.</p>
+    <p>Every run's EP, the miss included, is added to your <b>Lifetime EP</b>.</p>
+
+    <h2>One Chance Per Day</h2>
+    <p>A new run unlocks every day at midnight UTC. Your runs and Lifetime EP are saved in this browser only.</p>
+
+    <h2>Credits</h2>
+    <p>Inspired by <a href="https://www.rngdle.com/">RNGdle</a>, and not affiliated with it. EP and badge data come from <a href="https://github.com/CubityFirst/rngdle-ep-calculator">rngdle-ep-calculator</a>, which runs RNGdle's own scoring engine.</p>
+
+    <footer><a class="btn home" href="./">Go to Home</a></footer>
+  </main>
+</body>
+</html>
