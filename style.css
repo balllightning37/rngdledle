@@ -432,7 +432,7 @@ body.game { overflow: hidden; }
   width: fit-content;
   max-width: 100%;
   margin: 0 auto;
-  padding: 0 20px;
+  padding: 0 20px 16px;   /* a little room under the Share row */
 }
 .end-stats, .end-share { display: contents; }
 .end-stats > :first-child, .end-share > :first-child { justify-self: start; }
