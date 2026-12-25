@@ -468,9 +468,9 @@ function rollColumn(r) {
   return col;
 }
 
-// What lies between two rolls, by their real EP: the left one is >= or <=
-// the right one (= on a tie).
-const relation = (a, b) => a === b ? "=" : a > b ? "\u2265" : "\u2264";
+// What lies between two rolls, by their real EP: the left one is > or < the
+// right one (= on a tie). The end screen and the share text both use it.
+const relation = (a, b) => a === b ? "=" : a > b ? ">" : "<";
 
 // End screen timings: rngdle's card entrance pace, slowed 1.5x.
 const END_SLOW = 1.5;
@@ -549,7 +549,7 @@ function planPan(nodes, delays, strip) {
 
    🟧 ANOMALY • 13 Rolls
 
-   229 >= 892034 >= ...
+   229 > 892034 > ...
    Best Roll: 229 • 🟧 ANOMALY • Top 1.1%
 
    200,000 Total EP
@@ -557,7 +557,6 @@ function planPan(nodes, delays, strip) {
 const SHARE_URL = "https://balllightning37.github.io/rngdledle";
 const SQUARE = { trash: "\u{1F7EB}", common: "\u2B1C", uncommon: "\u{1F7E9}", rare: "\u{1F7E6}",
   epic: "\u{1F7EA}", anomaly: "\u{1F7E7}", mythic: "\u{1F7E5}" };   // rngdle's RARITY_SQUARE
-const shareRelation = (a, b) => a === b ? "=" : a > b ? ">=" : "<=";
 // Like formatPercentile, to one decimal place.
 const sharePercentile = p => {
   const v = p >= 50 ? 100 - p : p;
@@ -569,7 +568,7 @@ const bestIndex = list => list.reduce((b, r, i) => (r.score > list[b].score ? i 
 
 function shareText(res) {
   const list = res.rolls, best = list[bestIndex(list)];
-  const chain = list.map((r, i) => (i ? `${shareRelation(list[i - 1].score, r.score)} ` : "") + r.number).join(" ");
+  const chain = list.map((r, i) => (i ? `${relation(list[i - 1].score, r.score)} ` : "") + r.number).join(" ");
   return [
     `RNGdledle \u{1F3B2} ${shareDate(res.day)}`,
     "",
@@ -704,7 +703,7 @@ async function showEnd(res, { instant = false, lifetimeBefore = store.lifetime }
   await sleep(END_FADE_MS);
   for (const id of ["stage", "controls", "miss"]) $(id).hidden = true;
 
-  // The rolls come in one at a time, left to right, with >= / <= between,
+  // The rolls come in one at a time, left to right, with > / < between,
   // while the camera pans along at one steady speed.
   const delays = nodes.map(node => (node.classList.contains("cmp") ? CMP_MS : REVEAL_MS));
   const pan = planPan(nodes, delays, strip);

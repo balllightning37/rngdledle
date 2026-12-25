@@ -589,7 +589,7 @@ body.game { overflow: hidden; }
 }
 .no-badges { font-size: .875rem; color: var(--prose-3); }
 
-/* >= / <= between two rolls, level with the cards */
+/* > / < between two rolls, level with the cards */
 .cmp {
   flex-shrink: 0;
   height: 82px;
