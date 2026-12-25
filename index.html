@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>RNGdledle</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Higher or lower, with RNGdle rolls.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="stage" aria-live="polite"></main>
+
+  <div id="controls">
+    <button class="btn" id="lower" type="button" disabled>Lower</button>
+    <button class="btn" id="higher" type="button" disabled>Higher</button>
+  </div>
+
+  <div id="miss" hidden aria-hidden="true">
+    <svg preserveAspectRatio="none"><path class="s1" pathLength="100"/><path class="s2" pathLength="100"/></svg>
+  </div>
+
+  <section id="end" hidden aria-label="Results">
+    <div class="end-stats">
+      <div class="stat"><span class="stat-label">Rolls</span><span class="stat-value" id="end-rolls"></span></div>
+      <div class="stat"><span class="stat-label">Total EP</span><span class="stat-value" id="end-ep"></span></div>
+      <div class="stat"><span class="stat-label">Result</span><span class="pill big" id="end-result"></span></div>
+    </div>
+    <div class="end-share">
+      <button class="btn share" id="share" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
+        <span id="share-label">Share</span>
+      </button>
+    </div>
+    <div class="strip" id="end-strip"><div class="strip-inner" id="end-rolls-list"></div></div>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
